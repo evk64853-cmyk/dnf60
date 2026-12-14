@@ -1,0 +1,46 @@
+name: 自动云端编译 iOS IPA 安装包
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: 1. 拉取项目代码
+        uses: actions/checkout@v4
+
+      - name: 2. 安装 Node.js 环境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 3. 生成 iOS 原生工程
+        run: |
+          npm install
+          npx cap add ios
+          npx cap sync ios
+
+      - name: 4. 使用云端 Xcode 编译并打包未签名 IPA
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/DNF60.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+          mkdir -p build/Payload
+          cp -r build/DNF60.xcarchive/Products/Applications/App.app build/Payload/
+          cd build && zip -r DNF60_60级单机版_未签名.ipa Payload
+
+      - name: 5. 上传生成的 IPA 文件供手机下载
+        uses: actions/upload-artifact@v4
+        with:
+          name: DNF60_iOS_IPA安装包
+          path: build/DNF60_60级单机版_未签名.ipa
